@@ -8,6 +8,7 @@ data class Issue(
     val description: String,
     val neighborhood: String,
     val categoryId: Int,
+    val priority: String,
 )
 
 data class CategoryData(val name: String)
@@ -17,7 +18,14 @@ data class IssueData(
     val description: String,
     val neighborhood: String,
     val categoryId: Int,
+    val priority: String = "PENDING",
 )
+
+data class PriorityAnalysis(val level: String, val score: Int, val available: Boolean)
+
+fun interface PriorityCalculator {
+    suspend fun calculate(issue: IssueData): PriorityAnalysis
+}
 
 interface CategoryRepository {
     suspend fun list(): List<Category>

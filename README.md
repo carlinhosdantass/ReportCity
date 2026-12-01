@@ -1,132 +1,170 @@
 # ReportCity
 
-API para cadastrar e consultar problemas urbanos, desenvolvida na disciplina DIM0547 — Desenvolvimento de Sistemas Web II da UFRN.
+O ReportCity é uma API para registrar problemas urbanos, como buracos, alagamentos e falhas de iluminação. Categorias organizam as ocorrências e a API oferece CRUD completo, filtro e paginação.
 
-O sistema possui duas entidades: **Category** e **Issue**. Uma categoria pode ter várias ocorrências, e cada ocorrência pertence a uma categoria.
+Ao criar ou atualizar uma ocorrência, a API consulta um serviço Go que calcula sua prioridade. O cálculo analisa sinais de urgência, impacto e localização em paralelo. Se esse serviço estiver indisponível, a ocorrência ainda é salva com prioridade `PENDING`.
 
-## Tecnologias
+Projeto da disciplina DIM0547 — Desenvolvimento de Sistemas Web II da UFRN.
 
-- Kotlin, Ktor e Gradle;
-- PostgreSQL, Exposed, HikariCP e Flyway;
-- OpenAPI e Swagger UI;
-- Go no serviço de prioridade;
-- mise, Docker Compose e GitHub Actions.
+## Arquitetura
 
-## Estrutura
+```mermaid
+flowchart LR
+    Client[Cliente REST] -->|HTTP/JSON| API[API Kotlin/Ktor]
+    API -->|SQL| DB[(PostgreSQL)]
+    API -->|gRPC com deadline| Priority[Serviço Go de prioridade]
+    Priority -. sem acesso .-> DB
+```
 
 ```text
 api/src/main/kotlin/br/ufrn/reportcity/
-├── domain/       entidades e interfaces dos repositórios
-├── application/  regras e casos de uso
-└── adapters/     HTTP, PostgreSQL e memória
+├── domain/       entidades e portas
+├── application/  casos de uso e validações
+└── adapters/     HTTP, PostgreSQL, memória e gRPC
 ```
 
-O domínio não importa Ktor, Exposed, JDBC ou outras bibliotecas de infraestrutura.
+O domínio não importa Ktor, Exposed, banco, Protobuf ou gRPC. O contrato compartilhado está em `protos/reportcity/priority/v1`.
 
-## Preparar o ambiente
+## No ar
 
-Instale [mise](https://mise.jdx.dev/getting-started.html) e Docker Desktop. Depois execute:
+O repositório contém o Blueprint `render.yaml` para implantação da API no Render com PostgreSQL gerenciado no Neon. As credenciais entram como segredos da plataforma, as migrações são executadas pelo comando `api migrate` e o health check usa `/health`.
+
+A URL pública e as evidências da execução devem ser acrescentadas aqui depois que a equipe criar os recursos nas próprias contas. O serviço Go fica fora do deploy gratuito e é avaliado no Docker Compose, conforme explicado em `docs/decisoes/002-implantacao.md`.
+
+## Pré-requisitos
+
+Para rodar o sistema completo, instale somente:
+
+- Docker Desktop 29 ou compatível;
+- Docker Compose v2.
+
+Para desenvolvimento sem containers, o projeto usa mise, Java 21, Go 1.25 e Buf 1.71.
+
+## Como rodar
+
+Na raiz do repositório:
+
+```shell
+docker compose up --build
+```
+
+O primeiro build baixa as imagens e dependências. Ao final, `docker compose ps` deve mostrar `api`, `priority` e `postgres` saudáveis.
+
+- API: `http://localhost:8080`
+- Health: `http://localhost:8080/health`
+- Swagger UI: `http://localhost:8080/docs`
+- OpenAPI: `http://localhost:8080/docs/documentation.yaml`
+- gRPC: `localhost:50051`
+
+Para parar:
+
+```shell
+docker compose down
+```
+
+Para apagar também os dados locais:
+
+```shell
+docker compose down -v
+```
+
+Variáveis opcionais:
+
+```text
+POSTGRES_DB=reportcity
+POSTGRES_USER=reportcity
+POSTGRES_PASSWORD=reportcity
+POSTGRES_PORT=5432
+API_PORT=8080
+```
+
+## Como testar
+
+Com mise instalado:
 
 ```shell
 mise install
-mise run up
-```
-
-`mise run up` inicia o PostgreSQL com estes valores padrão:
-
-```text
-Banco: reportcity
-Usuário: reportcity
-Senha: reportcity
-Porta: 5432
-```
-
-Eles podem ser alterados pelas variáveis `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_PORT`.
-
-## Executar a API
-
-Com o PostgreSQL iniciado:
-
-```shell
-mise run run
-```
-
-A API usa estas variáveis, todas opcionais no ambiente local:
-
-```text
-DB_URL=jdbc:postgresql://localhost:5432/reportcity
-DB_USER=reportcity
-DB_PASSWORD=reportcity
-PORT=8080
-```
-
-O Flyway aplica automaticamente as migrações ao iniciar a API.
-
-## Rotas
-
-```text
-GET    /health
-POST   /categories
-GET    /categories
-GET    /categories/{id}
-PUT    /categories/{id}
-DELETE /categories/{id}
-POST   /issues
-GET    /issues?page=0&size=10&categoryId=1
-GET    /issues/{id}
-PUT    /issues/{id}
-DELETE /issues/{id}
-```
-
-O tamanho máximo de página é 100. Uma categoria com ocorrências não pode ser excluída.
-
-## OpenAPI
-
-- Swagger UI: `http://localhost:8080/docs`
-- Especificação gerada: `http://localhost:8080/docs/documentation.yaml`
-
-A especificação é gerada a partir das descrições das rotas Ktor.
-
-## Build e testes
-
-```shell
-mise run build
 mise run test
-mise run lint
-mise run ci
+mise run lint:proto
+mise run build
 ```
 
-`mise run ci` executa as mesmas verificações do GitHub Actions. Os testes adicionais e o teste de arquitetura ficaram para a Sprint 2, conforme orientação da disciplina.
+A suíte Kotlin contém testes unitários dos casos de uso, integração com PostgreSQL real por Testcontainers, integração do cliente gRPC e teste de arquitetura com ArchUnit. A suíte Go testa domínio, concorrência, deadline e o servidor pela pilha gRPC em memória. O CI executa as mesmas verificações.
 
-Para parar o banco:
+## Exemplos
+
+Crie uma categoria:
 
 ```shell
-mise run down
+curl -i -X POST http://localhost:8080/categories \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Iluminação"}'
 ```
 
-## Serviço Go
+Crie uma ocorrência usando o ID da categoria:
 
 ```shell
-mise exec -- go run ./services/priority
+curl -i -X POST http://localhost:8080/issues \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Poste com risco","description":"Risco urgente de acidente perto da escola","neighborhood":"Centro","categoryId":1}'
 ```
 
-O serviço responde em `http://localhost:8081/health`. O cálculo de prioridade e o gRPC serão implementados somente na Sprint 2.
+Resposta esperada, com o serviço Go disponível:
 
-## Sprint 1
+```json
+{
+  "id": 1,
+  "title": "Poste com risco",
+  "description": "Risco urgente de acidente perto da escola",
+  "neighborhood": "Centro",
+  "categoryId": 1,
+  "priority": "CRITICAL"
+}
+```
 
-- [x] Duas entidades relacionadas com CRUD completo.
-- [x] Filtro por categoria e paginação no SQL.
-- [x] Camadas separadas e domínio sem framework.
-- [x] PostgreSQL no Docker Compose.
-- [x] Migrações versionadas com Flyway.
-- [x] Validação e erros em `application/problem+json`.
-- [x] OpenAPI gerado do código e Swagger UI.
-- [ ] GitHub Projects atualizado e cartões ligados aos pull requests.
-- [ ] Link do vídeo de cinco minutos.
+Liste com filtro e paginação:
+
+```shell
+curl "http://localhost:8080/issues?categoryId=1&page=0&size=10"
+```
+
+## Contrato gRPC
+
+O contrato usa pacote versionado e stubs gerados:
+
+```shell
+mise run lint:proto
+mise run proto:generate
+```
+
+Com o Compose no ar:
+
+```shell
+grpcurl -plaintext localhost:50051 list
+grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
+grpcurl -plaintext -max-time 1 -d '{"title":"Alagamento urgente","description":"Avenida bloqueada","neighborhood":"Centro","category_id":1}' localhost:50051 reportcity.priority.v1.PriorityService/CalculatePriority
+```
+
+## Migrações
+
+O Flyway aplica as migrações automaticamente na inicialização. Plataformas também podem executar somente as migrações:
+
+```shell
+./gradlew :api:installDist
+./api/build/install/api/bin/api migrate
+```
+
+## Vídeo
+
+Link do vídeo da Sprint 2: **a adicionar pela equipe**.
 
 ## Equipe
 
-- Carlos Eduardo Fonseca Dantas — 20240026911.
-- Luis Carlos Tavares Xavier — 20240029664.
-- Coorte A.
-- Sem integração com outra disciplina.
+- Carlos Eduardo Fonseca Dantas — 20240026911;
+- Luis Carlos Tavares Xavier — 20240029664;
+- Coorte A;
+- sem integração com outra disciplina.
+
+## Licença
+
+Distribuído sob a licença MIT. Consulte `LICENSE`.

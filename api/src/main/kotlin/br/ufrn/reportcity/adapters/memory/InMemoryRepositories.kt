@@ -40,12 +40,13 @@ class InMemoryIssueRepository : IssueRepository {
     override suspend fun find(id: Int) = items.find { it.id == id }
 
     override suspend fun create(data: IssueData) =
-        Issue(nextId++, data.title, data.description, data.neighborhood, data.categoryId).also { items += it }
+        Issue(nextId++, data.title, data.description, data.neighborhood, data.categoryId, data.priority)
+            .also { items += it }
 
     override suspend fun update(id: Int, data: IssueData): Issue? {
         val index = items.indexOfFirst { it.id == id }
         if (index == -1) return null
-        return Issue(id, data.title, data.description, data.neighborhood, data.categoryId)
+        return Issue(id, data.title, data.description, data.neighborhood, data.categoryId, data.priority)
             .also { items[index] = it }
     }
 

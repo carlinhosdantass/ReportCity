@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: reportcity-api
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    preDeployCommand: /app/bin/api migrate
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PRIORITY_GRPC_ADDRESS
+        value: priority-unavailable:50051

@@ -1,6 +1,7 @@
 [tools]
 java = "temurin-21"
 go = "1.25"
+buf = "1.71"
 
 [tasks.build]
 description = "Compila a API Kotlin e o serviço Go"
@@ -38,6 +39,11 @@ run = "../gradlew check"
 dir = "services/priority"
 run = "gofmt -l ."
 
+[tasks."lint:proto"]
+description = "Valida o contrato Protobuf"
+dir = "protos"
+run = "buf lint"
+
 [tasks.up]
 description = "Sobe o PostgreSQL"
 run = "docker compose up -d"
@@ -53,4 +59,16 @@ run = "../gradlew run"
 
 [tasks.ci]
 description = "Reproduz localmente o pipeline de integração contínua"
-depends = ["lint", "test", "build"]
+depends = ["lint", "lint:proto", "test", "build"]
+
+[tasks."priority:run"]
+dir = "services/priority"
+run = "go run ./cmd/priority"
+
+[tasks."proto:generate"]
+dir = "protos"
+run = "buf generate"
+
+[tasks.compose]
+description = "Sobe API, prioridade e PostgreSQL"
+run = "docker compose up --build"

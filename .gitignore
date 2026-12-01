@@ -3,7 +3,6 @@
 .kotlin/
 build/
 api/build/
-services/priority/priority
 services/priority/priority.exe
 .idea/
 *.iml

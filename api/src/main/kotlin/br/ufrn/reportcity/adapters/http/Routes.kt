@@ -49,6 +49,7 @@ data class IssueResponse(
     val description: String,
     val neighborhood: String,
     val categoryId: Int,
+    val priority: String,
 )
 
 @OptIn(ExperimentalKtorApi::class)
@@ -215,4 +216,4 @@ private fun ApplicationCall.queryOptionalInt(name: String): Int? {
 private fun CategoryRequest.toData() = CategoryData(name)
 private fun Category.toResponse() = CategoryResponse(id, name)
 private fun IssueRequest.toData() = IssueData(title, description, neighborhood, categoryId)
-private fun Issue.toResponse() = IssueResponse(id, title, description, neighborhood, categoryId)
+private fun Issue.toResponse() = IssueResponse(id, title, description, neighborhood, categoryId, priority)

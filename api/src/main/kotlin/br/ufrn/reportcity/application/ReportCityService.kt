@@ -6,6 +6,7 @@ import br.ufrn.reportcity.domain.CategoryRepository
 import br.ufrn.reportcity.domain.Issue
 import br.ufrn.reportcity.domain.IssueData
 import br.ufrn.reportcity.domain.IssueRepository
+import br.ufrn.reportcity.domain.PriorityCalculator
 
 class InvalidInput(val violations: List<String>) : RuntimeException(violations.joinToString("; "))
 class ResourceNotFound(message: String) : RuntimeException(message)
@@ -14,6 +15,9 @@ class ResourceConflict(message: String) : RuntimeException(message)
 class ReportCityService(
     private val categories: CategoryRepository,
     private val issues: IssueRepository,
+    private val priorityCalculator: PriorityCalculator = PriorityCalculator {
+        br.ufrn.reportcity.domain.PriorityAnalysis("PENDING", 0, false)
+    },
 ) {
     suspend fun listCategories(): List<Category> = categories.list()
 
@@ -53,13 +57,17 @@ class ReportCityService(
     suspend fun createIssue(data: IssueData): Issue {
         validate(data)
         requireCategory(data.categoryId)
-        return issues.create(data.trimmed())
+        val normalized = data.trimmed()
+        val priority = priorityCalculator.calculate(normalized)
+        return issues.create(normalized.copy(priority = priority.level))
     }
 
     suspend fun updateIssue(id: Int, data: IssueData): Issue {
         validate(data)
         requireCategory(data.categoryId)
-        return issues.update(validId(id), data.trimmed())
+        val normalized = data.trimmed()
+        val priority = priorityCalculator.calculate(normalized)
+        return issues.update(validId(id), normalized.copy(priority = priority.level))
             ?: throw ResourceNotFound("Issue $id does not exist")
     }
 

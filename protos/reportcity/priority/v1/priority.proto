@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package reportcity.priority.v1;
+
+option go_package = "github.com/carlinhosdantass/ReportCity/services/priority/gen/reportcity/priority/v1;priorityv1";
+option java_multiple_files = true;
+option java_package = "br.ufrn.reportcity.priority.v1";
+
+// Calculates the priority of urban issues.
+service PriorityService {
+  // Calculates a priority using independent signals from the issue data.
+  rpc CalculatePriority(CalculatePriorityRequest) returns (CalculatePriorityResponse);
+}
+
+// Contains the urban issue data used by the calculation.
+message CalculatePriorityRequest {
+  // Identifies the issue when it has already been persisted.
+  int64 issue_id = 1;
+  // Summarizes the reported problem.
+  string title = 2;
+  // Describes the reported problem.
+  string description = 3;
+  // Identifies the neighborhood where the problem occurs.
+  string neighborhood = 4;
+  // Identifies the category owned by the main API.
+  int64 category_id = 5;
+}
+
+// Contains the calculated priority and the signals used in the decision.
+message CalculatePriorityResponse {
+  // Is LOW, MEDIUM, HIGH, or CRITICAL.
+  string level = 1;
+  // Is the numeric score from zero to one hundred.
+  int32 score = 2;
+  // Lists the independent signals considered by the service.
+  repeated PrioritySignal signals = 3;
+}
+
+// Describes one contribution to the final priority score.
+message PrioritySignal {
+  // Identifies the analyzer that produced the signal.
+  string name = 1;
+  // Is the contribution from zero to one hundred.
+  int32 score = 2;
+}

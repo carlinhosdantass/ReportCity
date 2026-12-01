@@ -4,14 +4,13 @@ plugins {
     kotlin("jvm") version "2.3.20"
     kotlin("plugin.serialization") version "2.3.20"
     application
+    id("com.google.protobuf") version "0.10.0"
 }
 
 group = "br.ufrn.reportcity"
-version = "0.1.0"
+version = "0.2.0"
 
-repositories {
-    mavenCentral()
-}
+repositories { mavenCentral() }
 
 dependencies {
     implementation("io.ktor:ktor-server-core-jvm:3.5.2")
@@ -29,25 +28,45 @@ dependencies {
     implementation("org.flywaydb:flyway-core:13.7.0")
     implementation("org.flywaydb:flyway-database-postgresql:13.7.0")
 
+    implementation(platform("io.grpc:grpc-bom:1.85.0"))
+    implementation("io.grpc:grpc-netty-shaded")
+    implementation("io.grpc:grpc-protobuf")
+    implementation("io.grpc:grpc-stub")
+    implementation("io.grpc:grpc-kotlin-stub:1.5.0")
+    implementation("com.google.protobuf:protobuf-kotlin:4.36.2")
+    implementation("ch.qos.logback:logback-classic:1.6.3")
+
     testImplementation(kotlin("test"))
     testImplementation("io.ktor:ktor-server-test-host-jvm:3.5.2")
+    testImplementation("io.ktor:ktor-client-content-negotiation:3.5.2")
+    testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
+    testImplementation("com.tngtech.archunit:archunit:1.5.0")
+    testImplementation("io.grpc:grpc-inprocess")
 }
 
-application {
-    mainClass.set("br.ufrn.reportcity.ApplicationKt")
+sourceSets { main { proto { srcDir("../protos") } } }
+
+protobuf {
+    protoc { artifact = "com.google.protobuf:protoc:4.36.2" }
+    plugins {
+        create("grpc") { artifact = "io.grpc:protoc-gen-grpc-java:1.85.0" }
+        create("grpckt") { artifact = "io.grpc:protoc-gen-grpc-kotlin:1.5.0:jdk8@jar" }
+    }
+    generateProtoTasks {
+        all().forEach {
+            it.plugins { create("grpc"); create("grpckt") }
+            it.builtins { create("kotlin") }
+        }
+    }
 }
+
+application { mainClass.set("br.ufrn.reportcity.ApplicationKt") }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_21)
-    }
-}
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }
 
-tasks.test {
-    useJUnitPlatform()
-}
+tasks.test { useJUnitPlatform() }

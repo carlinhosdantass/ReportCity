@@ -60,6 +60,7 @@ object Issues : Table("issues") {
     val description = text("description")
     val neighborhood = varchar("neighborhood", 120)
     val categoryId = reference("category_id", Categories.id, onDelete = ReferenceOption.RESTRICT)
+    val priority = varchar("priority", 20)
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -111,6 +112,7 @@ class PostgresIssueRepository(private val database: Database) : IssueRepository 
             it[description] = data.description
             it[neighborhood] = data.neighborhood
             it[categoryId] = data.categoryId
+            it[priority] = data.priority
         } get Issues.id
         data.toIssue(id)
     }
@@ -121,6 +123,7 @@ class PostgresIssueRepository(private val database: Database) : IssueRepository 
             it[description] = data.description
             it[neighborhood] = data.neighborhood
             it[categoryId] = data.categoryId
+            it[priority] = data.priority
         }
         if (changed == 0) null else data.toIssue(id)
     }
@@ -139,7 +142,8 @@ class PostgresIssueRepository(private val database: Database) : IssueRepository 
         description = this[Issues.description],
         neighborhood = this[Issues.neighborhood],
         categoryId = this[Issues.categoryId],
+        priority = this[Issues.priority],
     )
 
-    private fun IssueData.toIssue(id: Int) = Issue(id, title, description, neighborhood, categoryId)
+    private fun IssueData.toIssue(id: Int) = Issue(id, title, description, neighborhood, categoryId, priority)
 }
