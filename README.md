@@ -156,7 +156,7 @@ O Flyway aplica as migrações automaticamente na inicialização. Plataformas t
 
 ## Vídeo
 
-Link do vídeo da Sprint 2: **a adicionar pela equipe**.
+Link do vídeo da Sprint 2: https://www.youtube.com/playlist?list=PLE4AznPYkr9c
 
 ## Equipe
 
@@ -165,6 +165,3 @@ Link do vídeo da Sprint 2: **a adicionar pela equipe**.
 - Coorte A;
 - sem integração com outra disciplina.
 
-## Licença
-
-Distribuído sob a licença MIT. Consulte `LICENSE`.
